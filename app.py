@@ -2,6 +2,7 @@ from flask import Flask, jsonify, request, render_template, session, redirect, u
 from urllib.parse import urlparse, urljoin
 from functools import wraps
 import json
+import csv
 import os
 import urllib.request
 import uuid
@@ -84,11 +85,13 @@ WARNING_CODES = {
 # ────────────────────────────────
 # サンプルデータの読み込み
 DATA_FILE = os.path.join(APP_DIR, 'data', 'shelters.json')
+SHELTER_CSV_FILE = os.path.join(BASE_DIR, '070801hinanbashoitiran.csv.csv')
 INSTRUCTIONS_FILE = os.path.join(APP_DIR, 'data', 'instructions.json')
 UPLOAD_DIR = os.path.join(APP_DIR, 'static', 'uploads')
 ALLOWED_PHOTO_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp'}
 ALLOWED_AMENITIES = {'ペット連れ込み可能', 'ベビー用品あり'}
 ALLOWED_DISASTER_TYPES = {'津波', '河川氾濫', '道路冠水', '土砂崩れ', '積雪', '獣害'}
+CSV_DISASTER_TYPES = ('洪水', '土砂災害', '高潮', '地震', '津波', '大規模な火事', '内水氾濫', '火山現象')
 
 def load_json(path, default):
     """JSONファイルを読み込む（存在しない・壊れている場合は default を返す）"""
@@ -98,7 +101,28 @@ def load_json(path, default):
     except (FileNotFoundError, json.JSONDecodeError):
         return default
 
-shelters = load_json(DATA_FILE, [])
+def load_shelters():
+    """添付CSVをアプリ用の最小スキーマへ変換して読み込む"""
+    try:
+        with open(SHELTER_CSV_FILE, encoding='utf-8-sig', newline='') as file:
+            return [{
+                'id': int(row['№']),
+                'name': row['施設名称'].strip(),
+                'address': row['所在地'].strip(),
+                'lat': float(row['緯度']),
+                'lng': float(row['経度']),
+                'type': '指定避難所' if row['指定避難所の適否'] in ('○', '▲', '福祉') else '指定緊急避難場所',
+                'status': '状況未登録',
+                'district': row['学区'].strip(),
+                'unlock': row['解錠'].strip(),
+                'designated_shelter': row['指定避難所の適否'].strip(),
+                'disasters': {name: row[f'{name}の際の指定緊急避難場所の適否'].strip() for name in CSV_DISASTER_TYPES}
+            } for row in csv.DictReader(file)]
+    except (FileNotFoundError, KeyError, ValueError):
+        return load_json(DATA_FILE, [])
+
+shelters = load_shelters()
+SHELTER_DISTRICTS = sorted({shelter.get('district', '') for shelter in shelters if shelter.get('district')})
 instructions = load_json(INSTRUCTIONS_FILE, [])
 
 def save_instructions():
@@ -317,6 +341,10 @@ def shelter_register():
         comment = request.form.get('comment', '').strip()
         amenities = [value for value in request.form.getlist('amenities') if value in ALLOWED_AMENITIES]
         disaster_types = [value for value in request.form.getlist('disaster_types') if value in ALLOWED_DISASTER_TYPES]
+        district = request.form.get('district', '').strip()
+        unlock = request.form.get('unlock', '').strip()
+        designated_shelter = request.form.get('designated_shelter', '').strip()
+        supported_disasters = [value for value in request.form.getlist('supported_disasters') if value in CSV_DISASTER_TYPES]
         latitude = request.form.get('latitude', '').strip()
         longitude = request.form.get('longitude', '').strip()
         photo = request.files.get('photo')
@@ -324,7 +352,8 @@ def shelter_register():
             'name': name, 'postal_code': postal_code, 'address': address,
             'capacity': capacity, 'comment': comment, 'amenities': amenities,
             'disaster_types': disaster_types, 'latitude': latitude,
-            'longitude': longitude
+            'longitude': longitude, 'district': district, 'unlock': unlock,
+            'designated_shelter': designated_shelter, 'supported_disasters': supported_disasters
         }
         normalized_postal_code = postal_code.replace('-', '')
         if not name or not postal_code or not address or not capacity:
@@ -383,6 +412,9 @@ def shelter_register():
             'id': next_id, 'name': name, 'postal_code': normalized_postal_code,
             'address': address, 'capacity': capacity_value, 'comment': comment,
             'amenities': amenities, 'disaster_types': disaster_types,
+            'district': district, 'unlock': unlock,
+            'designated_shelter': designated_shelter,
+            'supported_disasters': supported_disasters,
             **coordinates
         })
         try:
@@ -412,12 +444,12 @@ def shelter_register():
             message='避難所を登録しました。', form_data={}
         )
 
-    return render_template('shelter_register.html', form_data={})
+    return render_template('shelter_register.html', form_data={}, districts=SHELTER_DISTRICTS)
 
 # 避難所検索ページ
 @app.route('/shelter_search')
 def shelter_search():
-    return render_template('shelter_search.html', shelters=shelters)
+    return render_template('shelter_search.html', shelters=shelters, districts=SHELTER_DISTRICTS, disaster_types=CSV_DISASTER_TYPES)
 
 # 全施設一覧ページ
 @app.route('/all_shelters')

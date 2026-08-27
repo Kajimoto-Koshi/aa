@@ -268,7 +268,12 @@ main { width: min(100% - 48px, 920px); margin: 32px auto 70px; }
 .shelter-layout { display: grid; grid-template-columns: minmax(230px, .32fr) minmax(0, 1fr); gap: 18px; align-items: stretch; }
 .filter-panel { display: flex; flex-direction: column; gap: 14px; }
 .filter-panel h2 { margin-bottom: 2px; }
+.distance-filter { display: grid; gap: 8px; }
+.distance-filter label { display: block; }
+.distance-filter input[type="range"] { width: 100%; accent-color: #087f83; }
+.distance-filter output { color: #087f83; font-size: 14px; font-weight: 800; }
 .filter-panel fieldset { display: grid; gap: 12px; margin: 4px 0 0; padding: 14px; border: 2px solid #d5e2e3; border-radius: 10px; }
+.filter-panel .checklist-filter { max-height: 210px; overflow-y: auto; }
 .filter-panel legend { padding: 0 5px; font-weight: 800; }
 .filter-panel fieldset label { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .filter-panel input[type="radio"] { width: 20px; height: 20px; accent-color: #087f83; }
