@@ -87,6 +87,7 @@ WARNING_CODES = {
 DATA_FILE = os.path.join(APP_DIR, 'data', 'shelters.json')
 SHELTER_CSV_FILE = os.path.join(BASE_DIR, '070801hinanbashoitiran.csv.csv')
 INSTRUCTIONS_FILE = os.path.join(APP_DIR, 'data', 'instructions.json')
+REPORTS_FILE = os.path.join(APP_DIR, 'data', 'reports.json')
 UPLOAD_DIR = os.path.join(APP_DIR, 'static', 'uploads')
 ALLOWED_PHOTO_EXTENSIONS = {'jpg', 'jpeg', 'png', 'gif', 'webp'}
 ALLOWED_AMENITIES = {'ペット連れ込み可能', 'ベビー用品あり'}
@@ -124,6 +125,7 @@ def load_shelters():
 shelters = load_shelters()
 SHELTER_DISTRICTS = sorted({shelter.get('district', '') for shelter in shelters if shelter.get('district')})
 instructions = load_json(INSTRUCTIONS_FILE, [])
+reports = load_json(REPORTS_FILE, [])
 
 def save_instructions():
     """指示ボードのデータをファイルに保存する"""
@@ -138,6 +140,10 @@ def save_shelters():
     """避難所データをファイルに保存する"""
     with open(DATA_FILE, 'w', encoding='utf-8') as f:
         json.dump(shelters, f, ensure_ascii=False, indent=2)
+
+def save_reports():
+    with open(REPORTS_FILE, 'w', encoding='utf-8') as file:
+        json.dump(reports, file, ensure_ascii=False, indent=2)
 # ────────────────────────────────
 
 # ────────────────────────────────
@@ -450,6 +456,27 @@ def shelter_register():
 @app.route('/shelter_search')
 def shelter_search():
     return render_template('shelter_search.html', shelters=shelters, districts=SHELTER_DISTRICTS, disaster_types=CSV_DISASTER_TYPES)
+
+@app.route('/report', methods=['GET', 'POST'])
+def report():
+    if request.method == 'POST':
+        report_type = request.form.get('report_type', '').strip()
+        location = request.form.get('location', '').strip()
+        detail = request.form.get('detail', '').strip()
+        allowed_types = {'火災', '浸水・洪水', '土砂災害', '道路の危険', 'けが人・救助', 'その他'}
+        allowed_locations = {'自宅付近', '避難所付近', '道路・交差点', '場所がわからない'}
+        if report_type not in allowed_types or location not in allowed_locations:
+            return render_template('report.html', error='項目を選択してください。'), 400
+        reports.append({
+            'id': len(reports) + 1,
+            'report_type': report_type,
+            'location': location,
+            'detail': detail,
+            'created_at': get_japan_time()
+        })
+        save_reports()
+        return render_template('report.html', success=True)
+    return render_template('report.html')
 
 # 全施設一覧ページ
 @app.route('/all_shelters')

@@ -11,6 +11,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let routeLine = null;
   let selected = null;
   let routeRequestId = 0;
+  const originStorageKey = 'bousai:registered-origin:v1';
 
   const pointOf = shelter => [Number(shelter.lat), Number(shelter.lng)];
   const formatDistance = meters => `${(meters / 1000).toFixed(1)} km`;
@@ -25,6 +26,19 @@ document.addEventListener('DOMContentLoaded', () => {
     return earthRadius * 2 * Math.atan2(Math.sqrt(value), Math.sqrt(1 - value));
   };
   const setStatus = message => { page.querySelector('#originStatus').textContent = message; };
+  const saveOrigin = address => {
+    try { localStorage.setItem(originStorageKey, JSON.stringify({ address, lat: origin[0], lng: origin[1] })); } catch (error) { }
+  };
+  const loadOrigin = () => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(originStorageKey) || 'null');
+      if (saved && saved.address && Number.isFinite(saved.lat) && Number.isFinite(saved.lng)) return saved;
+    } catch (error) { }
+    return null;
+  };
+  const removeSavedOrigin = () => {
+    try { localStorage.removeItem(originStorageKey); } catch (error) { }
+  };
   const markerIcon = (className, html) => L.divIcon({ className, html, iconSize: [38, 38], iconAnchor: [19, 19] });
   const popupContent = shelter => `<strong>${shelter.name}</strong><p>${shelter.address}</p><p data-popup-route>出発地を設定すると実走行距離と所要時間を表示します</p><button type="button" data-popup-shelter="${shelter.id}">この避難所を選択</button>`;
 
@@ -176,7 +190,9 @@ document.addEventListener('DOMContentLoaded', () => {
       const result = (await response.json())[0];
       if (!result) throw new Error('geocode');
       const [lng, lat] = result.geometry.coordinates;
+      page.querySelector('#addressInput').value = address;
       showOrigin(lat, lng, '登録住所を出発地として使用中');
+      saveOrigin(address);
     } catch (error) { setStatus('住所から位置を取得できません'); }
   });
   page.querySelector('#useLocation').addEventListener('click', () => navigator.geolocation?.getCurrentPosition(
@@ -185,6 +201,7 @@ document.addEventListener('DOMContentLoaded', () => {
   ));
   page.querySelector('#clearOrigin').addEventListener('click', () => {
     page.querySelector('#addressInput').value = '';
+    removeSavedOrigin();
     if (originMarker) originMarker.remove();
     originMarker = null;
     origin = null;
@@ -195,8 +212,14 @@ document.addEventListener('DOMContentLoaded', () => {
       () => setStatus('現在地を取得できませんでした')
     );
   });
-  navigator.geolocation?.getCurrentPosition(
-    position => showOrigin(position.coords.latitude, position.coords.longitude, '現在地を使用中'),
-    () => setStatus('現在地または自宅住所を設定してください')
-  );
+  const savedOrigin = loadOrigin();
+  if (savedOrigin) {
+    page.querySelector('#addressInput').value = savedOrigin.address;
+    showOrigin(savedOrigin.lat, savedOrigin.lng, '登録済みの住所を使用中');
+  } else {
+    navigator.geolocation?.getCurrentPosition(
+      position => showOrigin(position.coords.latitude, position.coords.longitude, '現在地を使用中'),
+      () => setStatus('現在地または自宅住所を設定してください')
+    );
+  }
 });

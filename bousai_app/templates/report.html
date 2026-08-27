@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}災害を通報 | 防災アプリ{% endblock %}
+{% block content %}
+<div class="shelter-page report-page">
+  <header class="page-header"><a class="back-link" href="{{ url_for('index') }}">← ホームへ戻る</a><h1>災害を通報</h1><p>あてはまる項目を選んでください。緊急の救急・消防は119番へ連絡してください。</p></header>
+  {% if success %}<section class="report-complete panel" role="status"><h2>通報を受け付けました</h2><p>ご連絡ありがとうございます。状況を確認します。</p><a class="primary-action button-link" href="{{ url_for('index') }}">ホームへ戻る</a></section>
+  {% else %}
+  {% if error %}<p class="form-message error-message" role="alert">{{ error }}</p>{% endif %}
+  <form class="report-form panel" method="post">
+    <fieldset><legend>何が起きていますか？</legend><div class="report-options">{% for value, label in [('火災','火事・煙'),('浸水・洪水','浸水・洪水'),('土砂災害','土砂崩れ・土砂災害'),('道路の危険','道路の危険・通行止め'),('けが人・救助','けが人・救助が必要'),('その他','その他')] %}<label class="report-option"><input type="radio" name="report_type" value="{{ value }}" required><span>{{ label }}</span></label>{% endfor %}</div></fieldset>
+    <fieldset><legend>どこで起きていますか？</legend><div class="report-options">{% for value, label in [('自宅付近','自宅付近'),('避難所付近','避難所付近'),('道路・交差点','道路・交差点'),('場所がわからない','場所がわからない')] %}<label class="report-option"><input type="radio" name="location" value="{{ value }}" required><span>{{ label }}</span></label>{% endfor %}</div></fieldset>
+    <label class="report-detail" for="detail">くわしい内容（任意）<textarea id="detail" name="detail" rows="4" placeholder="わかる範囲で入力してください"></textarea></label>
+    <button class="primary-action report-submit" type="submit">この内容で通報する</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}
